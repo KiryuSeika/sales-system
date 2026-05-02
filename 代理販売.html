@@ -1,0 +1,210 @@
+<html>
+<head>
+<title>代理販売管理システム（動作保証版）</title>
+
+<script>
+// =========================
+// 画像プレビュー
+// =========================
+function previewImage(input) {
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = input.parentNode.querySelector("img");
+    img.src = e.target.result;
+    img.style.display = "block";
+  };
+  reader.readAsDataURL(file);
+}
+
+// =========================
+// 入力バックアップ
+// =========================
+function backupInputs() {
+  const backup = { names:{}, prices:{}, checks:{} };
+  const companyCount = Number(document.getElementById("companyCount").value);
+
+  for (let c = 1; c <= companyCount; c++) {
+    const nameBox = document.getElementById("companyName_" + c);
+    if (nameBox) backup.names[c] = nameBox.value;
+
+    const priceInputs = document.getElementsByName("price_" + c);
+    const checkInputs = document.getElementsByName("check_" + c);
+
+    backup.prices[c] = [];
+    backup.checks[c] = [];
+
+    for (let i = 0; i < priceInputs.length; i++) {
+      backup.prices[c][i] = priceInputs[i].value;
+      backup.checks[c][i] = checkInputs[i].checked;
+    }
+  }
+
+  return backup;
+}
+
+// =========================
+// 入力復元
+// =========================
+function restoreInputs(backup) {
+  const companyCount = Number(document.getElementById("companyCount").value);
+
+  for (let c = 1; c <= companyCount; c++) {
+    if (backup.names[c] !== undefined) {
+      document.getElementById("companyName_" + c).value = backup.names[c];
+    }
+
+    const priceInputs = document.getElementsByName("price_" + c);
+    const checkInputs = document.getElementsByName("check_" + c);
+
+    for (let i = 0; i < priceInputs.length; i++) {
+      if (backup.prices[c] && backup.prices[c][i] !== undefined) {
+        priceInputs[i].value = backup.prices[c][i];
+        checkInputs[i].checked = backup.checks[c][i];
+      }
+    }
+  }
+}
+
+// =========================
+// 初期設定欄
+// =========================
+function createCompanySettings() {
+  const companyCount = Number(document.getElementById("companyCount").value);
+  const area = document.getElementById("companySettings");
+  area.innerHTML = "";
+
+  for (let c = 1; c <= companyCount; c++) {
+    area.innerHTML += `
+      <div>
+        <b>会社${c}</b><br>
+        会社名：<input type="text" id="companyName_${c}"><br>
+        初期アクセサリー数：
+        <input type="number" id="itemCount_${c}" value="1" min="1">
+      </div><br>
+    `;
+  }
+
+  area.innerHTML += `<button onclick="createTable()">表を作成</button>`;
+}
+
+// =========================
+// 表を作成
+// =========================
+function createTable() {
+  const companyCount = Number(document.getElementById("companyCount").value);
+
+  window.itemCounts = [];
+  for (let c = 1; c <= companyCount; c++) {
+    itemCounts[c] = Number(document.getElementById("itemCount_" + c).value);
+  }
+
+  drawTable();
+}
+
+// =========================
+// 表を描画
+// =========================
+function drawTable() {
+  const backup = backupInputs();
+
+  const companyCount = Number(document.getElementById("companyCount").value);
+  const maxItems = Math.max(...itemCounts.slice(1));
+
+  const area = document.getElementById("tableArea");
+  area.innerHTML = "";
+
+  let html = "<table border='1' cellpadding='5'>";
+
+  // 会社名行
+  html += "<tr><th>番号</th>";
+  for (let c = 1; c <= companyCount; c++) {
+    html += `
+      <th>
+        <input type="text" id="companyName_${c}" size="10"><br>
+        アクセサリー数：
+        <input type="number" id="editCount_${c}" value="${itemCounts[c]}" min="1" style="width:60px;">
+        <button onclick="updateItems(${c})">変更</button>
+      </th>
+    `;
+  }
+  html += "</tr>";
+
+  // アクセサリー行
+  for (let i = 1; i <= maxItems; i++) {
+    html += `<tr><td>${i}</td>`;
+    for (let c = 1; c <= companyCount; c++) {
+      if (i <= itemCounts[c]) {
+        html += `
+          <td>
+            値段：<input type="text" name="price_${c}" value="0" size="5"><br>
+            売れた：<input type="checkbox" name="check_${c}" onclick="calcTotal(${c})"><br>
+            画像：<input type="file" accept="image/*" onchange="previewImage(this)"><br>
+            <img src="" style="width:80px; display:none;">
+          </td>
+        `;
+      } else {
+        html += "<td></td>";
+      }
+    }
+    html += "</tr>";
+  }
+
+  // 合計行
+  html += "<tr><th>合計</th>";
+  for (let c = 1; c <= companyCount; c++) {
+    html += `<td><input type="text" id="total_${c}" value="0" readonly></td>`;
+  }
+  html += "</tr>";
+
+  html += "</table>";
+
+  area.innerHTML = html;
+
+  restoreInputs(backup);
+}
+
+// =========================
+// アクセサリー数変更
+// =========================
+function updateItems(company) {
+  itemCounts[company] = Number(document.getElementById("editCount_" + company).value);
+  drawTable();
+}
+
+// =========================
+// 合計計算
+// =========================
+function calcTotal(company) {
+  const prices = document.getElementsByName("price_" + company);
+  const checks = document.getElementsByName("check_" + company);
+
+  let total = 0;
+  for (let i = 0; i < prices.length; i++) {
+    if (checks[i].checked) total += Number(prices[i].value);
+  }
+
+  document.getElementById("total_" + company).value = total;
+}
+
+</script>
+</head>
+
+<body>
+
+<h2>代理販売管理システム（動作保証版）</h2>
+
+会社数：
+<input type="number" id="companyCount" value="2" min="1">
+<button onclick="createCompanySettings()">設定欄を作成</button>
+
+<hr>
+
+<div id="companySettings"></div>
+
+<hr>
+
+<div id="tableArea"></div>
+
+</body>
+</html>
